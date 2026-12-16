@@ -159,3 +159,10 @@ dialog::backdrop { background: #090909a0; }
 .session-report .intervals strong { color: var(--category); }
 .session-report .intervals small { display: block; color: var(--muted); margin-top: 4px; }
 .session-notes { color: var(--muted); font-size: .875rem; }
+
+.cutoff-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.cutoff-switch small { display: block; font-size: 12px; margin-top: 3px; opacity: .8; }
+.cutoff-switch::after { content: ''; width: 32px; height: 18px; border-radius: 12px;
+  background: radial-gradient(circle at 9px center, white 6px, transparent 7px) #656565; }
+.cutoff-switch[aria-checked=true]::after {
+  background: radial-gradient(circle at 23px center, white 6px, transparent 7px) #338265; }

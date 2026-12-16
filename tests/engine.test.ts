@@ -189,3 +189,22 @@ describe('focus and break accounting', () => {
     expect(activity(state)).toMatchObject({ target: 30 * minute, allowance: 10 * minute })
   })
 })
+
+it.each(['focus', 'pause', 'break'])('allows manual ending after cutoff during %s', mode => {
+  let state = step(empty(), 'start', mode === 'break' ? '19:00' : '20:20')
+  state = step(state, 'toggle_cutoff', '20:21')
+  if (mode === 'pause') state = step(state, 'pause', '20:25')
+  state = step(state, 'tick', '20:40')
+  const live = sum(state, '20:40')
+  expect(live.focus + live.rest + live.pauses).toBe((mode === 'break' ? 100 : 20) * minute)
+  state = step(state, 'end_session', '20:44')
+  expect(state.blocks[0]).toMatchObject({ end: at('20:44'), reason: 'manual' })
+  expect((activity(state).rest ?? activity(state).intervals.at(-1))?.end).toBe(at('20:44'))
+  expect(step(state, 'start', '20:45')).toBe(state)
+})
+
+it('restores the original cutoff when switched back off', () => {
+  let state = step(empty(), 'start', '20:00')
+  state = step(step(state, 'toggle_cutoff', '20:10'), 'toggle_cutoff', '20:20')
+  expect(step(state, 'tick', '20:40').blocks[0].end).toBe(at('20:30'))
+})

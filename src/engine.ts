@@ -16,11 +16,11 @@ export type Cycle = {
   status: 'running' | 'paused' | 'completed' | 'ended_early'
   target: number; allowance: number; intervals: Interval[]; rest?: Break
 }
-export type Block = { id: string; start: number; end?: number; reason?: EndReason; policy: Settings; cutoff: number; cycles: Cycle[] }
+export type Block = { id: string; start: number; end?: number; reason?: EndReason; policy: Settings; cutoff: number; manualEndOnly?: boolean; cycles: Cycle[] }
 export type ActivityEvent = { id: string; type: string; at: number; blockId?: string; cycleId?: string; payload?: Settings }
 export type Tracker = { settings: Settings; blocks: Block[]; events: ActivityEvent[]; checkpoint: number }
 export type Action =
-  | { type: 'start' | 'pause' | 'resume' | 'end_session' | 'page_closed' | 'recovered' | 'tick'; at: number; id: string }
+  | { type: 'toggle_cutoff' | 'start' | 'pause' | 'resume' | 'end_session' | 'page_closed' | 'recovered' | 'tick'; at: number; id: string }
   | { type: 'settings_changed'; at: number; id: string; settings: Settings }
 
 export const initial = (settings: Settings): Tracker => ({ settings, blocks: [], events: [], checkpoint: 0 })
@@ -39,6 +39,7 @@ export function current(state: Tracker) {
 
 export function startLocked(state: Tracker, at: number) {
   const last = state.blocks.at(-1)
+  if (last?.end === undefined && last?.manualEndOnly) return false
   const { zone, time } = state.settings
   return at >= cutoff(at, zone, time) ||
     (last?.reason === 'daily_cutoff' && localDay(last.cutoff, last.policy.zone).equals(localDay(at, last.policy.zone)))
@@ -50,7 +51,7 @@ export function deadline(state: Tracker, at: number) {
   const targetAt = mode === 'focus_running'
     ? interval.start + cycle.target - total(cycle, 'focus', interval.start)
     : Infinity
-  if (block.cutoff <= at && block.cutoff <= targetAt) return { type: 'daily_cutoff', at: block.cutoff }
+  if (!block.manualEndOnly && block.cutoff <= at && block.cutoff <= targetAt) return { type: 'daily_cutoff', at: block.cutoff }
   if (targetAt <= at) return { type: 'focus_completed', at: targetAt }
   return undefined
 }
@@ -122,6 +123,9 @@ export function transition(previous: Tracker, action: Action): Tracker {
       intervals: [{ id: id(), kind: 'focus', start: at, quality: 'observed' }],
     })
     event(action.type, at, action.id)
+  } else if (action.type === 'toggle_cutoff' && block && at < block.cutoff) {
+    block.manualEndOnly = !block.manualEndOnly
+    event(block.manualEndOnly ? 'cutoff_skipped' : 'cutoff_restored', at, action.id)
   } else if (action.type === 'end_session' && block) {
     finish(at, 'manual')
   } else if (cycle && interval && !cycle.rest) {

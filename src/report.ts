@@ -43,7 +43,7 @@ export function report(state: Tracker, day: Temporal.PlainDate, now: number) {
   const allocations = breakAllowances(state)
   const totals = { focus: 0, rest: 0, included: 0, pauses: 0, pauseIncluded: 0, overage: 0, away: 0, awayIncluded: 0 }
   const entries = state.blocks.flatMap(block => {
-    const until = Math.min(now, block.cutoff)
+    const until = block.manualEndOnly ? now : Math.min(now, block.cutoff)
     return block.cycles.flatMap(cycle => {
       const end = cycle.rest ? cycle.rest.end ?? until : cycle.end ?? until
       if (cycle.start >= to || (end <= from && cycle.start < from)) return []

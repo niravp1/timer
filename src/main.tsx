@@ -123,7 +123,7 @@ function SettingsPage({ state, save }: { state: Tracker; save: (settings: Partia
       <label>Included break (minutes)<input name="allowance" type="number" min="0" max="1440" required defaultValue={state.settings.allowance / minute} /></label>
       <label>Daily cutoff<input name="cutoff" type="time" required defaultValue={state.settings.time} /></label>
       <label>Time zone<select name="zone" defaultValue={state.settings.zone}>{zones.map(zone => <option key={zone}>{zone}</option>)}</select></label>
-      {current(state).block && <p className="split">Your current work block keeps its original cutoff. New focus and break targets apply from the next cycle.</p>}
+      {current(state).block && <p className="split">{current(state).block?.manualEndOnly ? 'Daily cutoff is off for this session.' : 'Your current work block keeps its original cutoff.'} New focus and break targets apply from the next cycle.</p>}
       <div className="sound-setting">
         <label>Timer alert sound<select value={sound} onChange={event => setSound(event.target.value as AlertSound)}>
           {Object.entries(sounds).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
@@ -229,6 +229,7 @@ function Workspace({ user }: { user: User | null }) {
     if (profileImage?.startsWith('blob:')) URL.revokeObjectURL(profileImage)
   }, [profileImage])
   const state = view?.store.journal.state
+  const activeBlock = state && current(state).block
   const title = state && view ? tabTitle(state, view.at) : 'Focus'
   useEffect(() => { document.title = title }, [title])
   useEffect(() => () => { document.title = 'Focus' }, [])
@@ -262,7 +263,12 @@ function Workspace({ user }: { user: User | null }) {
           {['Focus', 'Metrics', 'Settings', ...(user ? ['Profile'] : [])].map(label => <button className="quiet" key={label}
             aria-current={page === label.toLowerCase() ? 'page' : undefined}
             onClick={() => { setPage(label.toLowerCase()); closeMenu() }}>{label}</button>)}
-          {state && current(state).mode !== 'idle' && <button className="quiet" onClick={() => {
+          {activeBlock && view && <button className="quiet cutoff-switch" role="switch"
+            aria-checked={!!activeBlock.manualEndOnly} disabled={view.at >= activeBlock.cutoff}
+            onClick={() => dispatch('toggle_cutoff')}>
+            <span>Skip daily cutoff<small>{activeBlock.manualEndOnly ? 'Use End Session to stop' : 'This session only'}</small></span>
+          </button>}
+          {activeBlock && <button className="quiet" onClick={() => {
             closeMenu()
             dialog.current?.showModal()
           }}>End Session</button>}
