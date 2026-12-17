@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { User } from '@supabase/supabase-js'
 import { readCachedAvatar, rememberAvatar } from './avatarCache'
 import { avatarUrl, cloud, demo } from './cloud'
-import { current, span, startLocked, total, type Settings, type Tracker } from './engine'
+import { current, cutoffSkipped, span, startLocked, total, type Settings, type Tracker } from './engine'
 import { breakClockText, clockText, minute } from './time'
 import { breakAllowances } from './report'
 import { Metrics } from './Metrics'
@@ -263,10 +263,10 @@ function Workspace({ user }: { user: User | null }) {
           {['Focus', 'Metrics', 'Settings', ...(user ? ['Profile'] : [])].map(label => <button className="quiet" key={label}
             aria-current={page === label.toLowerCase() ? 'page' : undefined}
             onClick={() => { setPage(label.toLowerCase()); closeMenu() }}>{label}</button>)}
-          {activeBlock && view && <button className="quiet cutoff-switch" role="switch"
-            aria-checked={!!activeBlock.manualEndOnly} disabled={view.at >= activeBlock.cutoff}
+          {state && view && <button className="quiet cutoff-switch" role="switch"
+            aria-checked={cutoffSkipped(state, view.at)} disabled={!!activeBlock && view.at >= activeBlock.cutoff}
             onClick={() => dispatch('toggle_cutoff')}>
-            <span>Skip daily cutoff<small>{activeBlock.manualEndOnly ? 'Use End Session to stop' : 'This session only'}</small></span>
+            <span>Skip daily cutoff<small>{!activeBlock ? 'Next session today' : activeBlock.manualEndOnly ? 'Use End Session to stop' : 'This session only'}</small></span>
           </button>}
           {activeBlock && <button className="quiet" onClick={() => {
             closeMenu()

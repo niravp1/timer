@@ -37,9 +37,20 @@ export function current(state: Tracker) {
   return { block, cycle, interval, mode } as const
 }
 
+export function cutoffSkipped(state: Tracker, at: number) {
+  const { block } = current(state)
+  if (block) return !!block.manualEndOnly
+  // An idle override is consumed by Start and expires at local midnight.
+  let index = state.events.length - 1
+  while (state.events[index]?.type === 'settings_changed') index--
+  const last = state.events[index]
+  const zone = state.settings.zone
+  return last?.type === 'skip_next_cutoff' && localDay(last.at, zone).equals(localDay(at, zone))
+}
+
 export function startLocked(state: Tracker, at: number) {
   const last = state.blocks.at(-1)
-  if (last?.end === undefined && last?.manualEndOnly) return false
+  if (cutoffSkipped(state, at)) return false
   const { zone, time } = state.settings
   return at >= cutoff(at, zone, time) ||
     (last?.reason === 'daily_cutoff' && localDay(last.cutoff, last.policy.zone).equals(localDay(at, last.policy.zone)))
@@ -117,12 +128,17 @@ export function transition(previous: Tracker, action: Action): Tracker {
     }
     const policy = { ...state.settings }
     const destination = block ?? { id: id(), start: at, policy, cutoff: cutoff(at, policy.zone, policy.time), cycles: [] }
-    if (!block) state.blocks.push(destination)
+    if (!block) {
+      if (cutoffSkipped(state, at)) destination.manualEndOnly = true
+      state.blocks.push(destination)
+    }
     destination.cycles.push({
       id: id(), start: at, status: 'running', target: policy.target, allowance: policy.allowance,
       intervals: [{ id: id(), kind: 'focus', start: at, quality: 'observed' }],
     })
     event(action.type, at, action.id)
+  } else if (action.type === 'toggle_cutoff' && !block) {
+    event(cutoffSkipped(state, at) ? 'cancel_skip_next_cutoff' : 'skip_next_cutoff', at, action.id)
   } else if (action.type === 'toggle_cutoff' && block && at < block.cutoff) {
     block.manualEndOnly = !block.manualEndOnly
     event(block.manualEndOnly ? 'cutoff_skipped' : 'cutoff_restored', at, action.id)

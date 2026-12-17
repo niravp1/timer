@@ -208,3 +208,10 @@ it('restores the original cutoff when switched back off', () => {
   state = step(step(state, 'toggle_cutoff', '20:10'), 'toggle_cutoff', '20:20')
   expect(step(state, 'tick', '20:40').blocks[0].end).toBe(at('20:30'))
 })
+
+it('expires an unused idle override at local midnight', () => {
+  const pending = step(empty(), 'toggle_cutoff', '21:00')
+  const next = transition(pending, { type: 'start', at: at('09:00', '2026-11-10'), id: crypto.randomUUID() })
+  expect(current(next).mode).toBe('focus_running')
+  expect(current(next).block?.manualEndOnly).toBeFalsy()
+})
